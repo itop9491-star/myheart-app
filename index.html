@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>КРИСТИНА</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #040508;
+      color: #ffffff;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+    canvas { display: block; width: 100vw; height: 100vh; }
+
+    .footer-note {
+      position: fixed;
+      left: 50%;
+      bottom: max(14px, env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      width: min(94vw, 560px);
+      text-align: center;
+      font-size: 12px;
+      letter-spacing: 0.06em;
+      color: rgba(255, 225, 236, 0.85);
+      pointer-events: none;
+      text-shadow: 0 2px 14px rgba(0, 0, 0, 0.95);
+    }
+  </style>
+</head>
+<body>
+  <canvas id="c"></canvas>
+  <div class="footer-note">Я ЛЮБЛЮ ТЕБЯ · I LOVE YOU · JE T'AIME · TE AMO · 愛してる · 사랑해</div>
+
+  <script>
+    const tg = window.Telegram?.WebApp;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+    }
+
+    const params = new URLSearchParams(window.location.search);
+    const rawName = tg?.initDataUnsafe?.start_param || params.get("name");
+    const CENTER_NAME = (rawName
+      ? decodeURIComponent(rawName).replaceAll("_", " ")
+      : "КРИСТИНА"
+    ).toUpperCase().slice(0, 14);
+
+    const PHRASES = [
+      "ЯЛЮБЛЮТЕБЯ",
+      "ILOVEYOU",
+      "JETAIME",
+      "TEAMO",
+      "TIAMO",
+      "ICHLIEBEDICH",
+      "愛してる",
+      "사랑해",
+      "KOCHAMCIĘ",
+      "EUTEAMO",
+      "SENİSEVİYORUM",
+      "ΣΑΓΑΠΩ",
+      "VOLIMTE",
+      "MILUJEMŤA",
+    ];
+    const ALL_TEXT = PHRASES.join("·");
+
+    const canvas = document.getElementById("c");
+    const ctx = canvas.getContext("2d");
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 3);
+      canvas.width = Math.floor(window.innerWidth * dpr);
+      canvas.height = Math.floor(window.innerHeight * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    resize();
+    window.addEventListener("resize", resize);
+
+    function heartValue(x, y) {
+      const nx = x * 1.03;
+      const ny = y * 1.14 + 0.16;
+      const a = nx * nx + ny * ny - 1;
+      return a * a * a - nx * nx * ny * ny * ny;
+    }
+
+    function traceHeartPath(cx, cy, size) {
+      ctx.beginPath();
+      const steps = 180;
+      for (let i = 0; i <= steps; i++) {
+        const t = (i / steps) * Math.PI * 2;
+        const hx = 16 * Math.pow(Math.sin(t), 3);
+        const hy =
+          13 * Math.cos(t) -
+          5 * Math.cos(2 * t) -
+          2 * Math.cos(3 * t) -
+          Math.cos(4 * t);
+        const px = cx + (hx / 16) * size * 1.06;
+        const py = cy - ((hy + 1.5) / 14.5) * size * 1.12;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    }
+
+    function mulberry32(seed) {
+      let a = seed >>> 0;
+      return function () {
+        a |= 0;
+        a = (a + 0x6d2b79f5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    const rand = mulberry32(14022026);
+    const stars = Array.from({ length: 55 }, () => ({
+      x: rand(),
+      y: rand(),
+      r: 0.7 + rand() * 1.6,
+      phase: rand() * Math.PI * 2,
+      speed: 0.7 + rand() * 1.3,
+    }));
+
+    function render(now) {
+      const t = now / 1000;
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+
+      ctx.fillStyle = "#040508";
+      ctx.fillRect(0, 0, w, h);
+
+      const pulse = 1 + 0.035 * Math.sin(t * 2.2);
+      const heartSize = Math.min(w * 0.96, (h - 56) * 0.92) * 0.56 * pulse;
+      const cx = w * 0.5;
+      const cy = h * 0.48;
+
+      // Глубокое свечение позади сердца
+      const glow = ctx.createRadialGradient(cx, cy - heartSize * 0.08, heartSize * 0.08, cx, cy, heartSize * 1.35);
+      glow.addColorStop(0, "rgba(255, 255, 255, 0.16)");
+      glow.addColorStop(0.45, "rgba(255, 36, 102, 0.24)");
+      glow.addColorStop(1, "rgba(4, 5, 8, 0)");
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, w, h);
+
+      // Звёздочки на фоне
+      for (const s of stars) {
+        const alpha = 0.15 + 0.45 * (0.5 + 0.5 * Math.sin(t * s.speed + s.phase));
+        ctx.fillStyle = `rgba(255, 200, 220, ${alpha.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(s.x * w, s.y * h, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Чёткий контур сердца
+      ctx.save();
+      traceHeartPath(cx, cy, heartSize);
+      ctx.strokeStyle = "rgba(255, 110, 160, 0.85)";
+      ctx.lineWidth = Math.max(2, heartSize * 0.014);
+      ctx.shadowColor = "rgba(255, 50, 120, 0.9)";
+      ctx.shadowBlur = 22;
+      ctx.stroke();
+      ctx.restore();
+
+      // Размер и окно под огромную надпись «КРИСТИНА»
+      const nameSize = Math.max(36, Math.min(w * 0.155, heartSize * 0.34));
+      ctx.save();
+      ctx.font = `900 ${nameSize}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+      const textWidth = ctx.measureText(CENTER_NAME).width;
+      ctx.restore();
+
+      const bandHalfW = Math.min(heartSize * 0.96, textWidth * 0.56 + 18);
+      const bandHalfH = nameSize * 0.68 + 10;
+      const nameY = cy - heartSize * 0.04;
+
+      // Сетка символов «Я люблю тебя» на разных языках
+      const cell = w < 460 ? 11 : 13;
+      ctx.font = `700 ${cell - 1}px ui-monospace, Menlo, monospace`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      const cols = Math.ceil((heartSize * 2.55) / cell);
+      const rows = Math.ceil((heartSize * 2.45) / cell);
+      const scroll = Math.floor(t * 16);
+
+      let idx = 0;
+      for (let r = -rows; r <= rows; r++) {
+        const py = cy + r * cell;
+        const ny = -(py - cy) / heartSize;
+
+        for (let c = -cols; c <= cols; c++) {
+          const px = cx + c * cell;
+          const nx = (px - cx) / heartSize;
+
+          const val = heartValue(nx, ny);
+          if (val > 0.03) continue;
+
+          if (Math.abs(px - cx) < bandHalfW && Math.abs(py - nameY) < bandHalfH) {
+            continue;
+          }
+
+          const edgeBoost = val > -0.14 ? 1 : 0;
+          const wave = 0.5 + 0.5 * Math.sin(Math.hypot(nx, ny) * 6.5 - t * 3.0);
+          const ch = ALL_TEXT[(idx + scroll + Math.abs(r) * 5) % ALL_TEXT.length];
+          idx++;
+
+          if (edgeBoost) {
+            ctx.fillStyle = `rgba(255, 220, 235, 0.96)`;
+          } else {
+            const g = Math.round(58 + wave * 115);
+            const b = Math.round(115 + wave * 105);
+            ctx.fillStyle = `rgba(255, ${g}, ${b}, ${(0.65 + wave * 0.35).toFixed(2)})`;
+          }
+          ctx.fillText(ch, px, py);
+        }
+      }
+
+      // Тёмный ореол под текстом + огромная белая надпись «КРИСТИНА»
+      ctx.save();
+      const plateGrad = ctx.createRadialGradient(cx, nameY, bandHalfH * 0.1, cx, nameY, bandHalfW * 1.05);
+      plateGrad.addColorStop(0, "rgba(4, 5, 8, 0.94)");
+      plateGrad.addColorStop(0.75, "rgba(4, 5, 8, 0.72)");
+      plateGrad.addColorStop(1, "rgba(4, 5, 8, 0)");
+      ctx.fillStyle = plateGrad;
+      ctx.fillRect(cx - bandHalfW * 1.15, nameY - bandHalfH * 1.35, bandHalfW * 2.3, bandHalfH * 2.7);
+
+      ctx.font = `900 ${nameSize}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.lineWidth = Math.max(4, nameSize * 0.12);
+      ctx.strokeStyle = "rgba(4, 5, 8, 0.95)";
+      ctx.strokeText(CENTER_NAME, cx, nameY);
+
+      ctx.shadowColor = "rgba(255, 255, 255, 0.95)";
+      ctx.shadowBlur = 28;
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText(CENTER_NAME, cx, nameY);
+      ctx.restore();
+
+      requestAnimationFrame(render);
+    }
+
+    requestAnimationFrame(render);
+  </script>
+</body>
+</html>
